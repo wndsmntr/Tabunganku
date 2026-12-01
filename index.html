@@ -102,6 +102,14 @@ input.big{border:0;text-align:center;font-size:42px;font-weight:700;letter-spaci
 .alt{margin-top:auto;padding-top:24px}.lnk.b{color:var(--ink);font-size:15px;display:block;margin:0 auto}
 .foot{font-size:12px;color:var(--mute);margin:8px 0 0}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.swipe{position:relative;overflow:hidden;touch-action:pan-y}
+.swipe-in{background:var(--bg);touch-action:pan-y;position:relative;transform:translateX(0)}
+.swipe-act{position:absolute;right:0;top:0;bottom:0;width:148px;display:flex}
+.sa{flex:1;border:0;color:#fff;font-weight:600;font-size:14px}.sa.edit{background:#52525b}.sa.del2{background:#b93c2a}
+@keyframes slL{from{opacity:.35;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes slR{from{opacity:.35;transform:translateX(-28px)}to{opacity:1;transform:none}}
+.pg.sl{animation:slL .22s ease}.pg.sr{animation:slR .22s ease}
+@media (prefers-reduced-motion:reduce){.pg.sl,.pg.sr{animation:none}.swipe-in{transition:none!important}}
 </style>
 </head>
 <body>
@@ -153,7 +161,9 @@ const prevM=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);retu
 const chipsBar=()=>{const a=period.mode==="all"?"all":period.mode==="month"&&period.month===curM()?"cur":period.mode==="month"&&period.month===prevM()?"prev":"pick";return `<div class="chips">${[["all","Semua"],["cur","Bulan ini"],["prev","Bulan lalu"],["pick","Pilih tanggal"]].map(c=>`<button class="ch${a===c[0]?" on":""}" data-pc="${c[0]}">${c[1]}</button>`).join("")}</div>`};
 function txRow(t,adm,who){
   const kind=t.type==="in"?"Setoran":"Penarikan";
-  return `<div class="tx"><span class="ti ${t.type}">${sv(t.type==="in"?"down":"up")}</span><div class="grow"><b>${esc(who||kind)}</b><div class="note">${who?kind+" · ":""}${fdate(t.date)}${t.note?" · "+esc(t.note):""}</div></div><div class="tr"><div class="bal ${t.type}">${t.type==="in"?"+":"−"}${rp(t.amount)}</div>${adm?`<button class="del" data-edit="${t.id}" style="margin-right:12px">Edit</button><button class="del" data-del="${t.id}">Hapus</button>`:""}</div></div>`;
+  const body=`<span class="ti ${t.type}">${sv(t.type==="in"?"down":"up")}</span><div class="grow"><b>${esc(who||kind)}</b><div class="note">${who?kind+" · ":""}${fdate(t.date)}${t.note?" · "+esc(t.note):""}</div></div><div class="tr"><div class="bal ${t.type}">${t.type==="in"?"+":"−"}${rp(t.amount)}</div></div>`;
+  if(!adm)return `<div class="tx">${body}</div>`;
+  return `<div class="swipe"><div class="swipe-act"><button class="sa edit" data-edit="${t.id}">Edit</button><button class="sa del2" data-del="${t.id}">Hapus</button></div><div class="tx swipe-in">${body}</div></div>`;
 }
 const mrow=x=>`<button class="row" data-m="${x.id}"><div class="av">${initial(x.name)}</div><div class="grow"><div class="nm">${esc(x.name)}</div><div class="note">${x.txs.length} transaksi</div></div><div class="bal">${rp(saldo(x))}</div></button>`;
 const mlist=(limit,qq)=>{let l=members.filter(x=>x.name.toLowerCase().includes(qq.toLowerCase()));const more=limit&&!qq&&l.length>limit;if(limit&&!qq)l=l.slice(0,limit);return (l.map(mrow).join("")||`<div class="empty">${members.length?"Tidak ada yang cocok.":"Belum ada anggota. Ketuk “Anggota baru” untuk mulai."}</div>`)+(more?`<button class="lnk" id="more">Lihat semua anggota</button>`:"")};
@@ -194,12 +204,12 @@ function render(){
   const tabs=TABS[role],ids=tabs.filter(Boolean).map(t=>t[0]);if(!ids.includes(tab))tab=ids[0];
   const m=members.find(x=>x.id===sel);if(sel&&!m)sel=null;
   const showM=role==="admin"&&tab==="anggota"?m:null;
-  app.innerHTML=view(showM)
+  app.innerHTML=`<div class="pg">${view(showM)}</div>`
    +(showM?`<button class="fab" id="fab">Catat transaksi</button>`:"")
    +`<nav class="tabs"><div>${tabs.map(t=>t?`<button class="tab${t[0]===tab?" on":""}" data-tab="${t[0]}">${sv(t[2])}${t[1]}</button>`:`<span class="slot"></span>`).join("")}${role==="admin"?`<button class="navfab" id="navfab" aria-label="Catat transaksi">${sv("plus")}</button>`:""}</div></nav>`;
   const on=(id,fn)=>{const e=document.getElementById(id);if(e)e.onclick=fn};
   app.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sel=null;scrollTo(0,0);render()});
-  bindM();
+  bindM();bindSwipe();
   app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>delTx(b.dataset.del));
   app.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const t=((showM&&showM.txs)||[]).find(x=>x.id===b.dataset.edit);if(t)txSheet(showM,t)});
   app.querySelectorAll("[data-pc]").forEach(b=>b.onclick=()=>{const c=b.dataset.pc;if(c==="pick")return periodSheet();period=c==="all"?{mode:"all"}:{mode:"month",month:c==="cur"?curM():prevM()};render()});
@@ -288,7 +298,7 @@ function hero(m){
 function detail(m){
   const pd=periodData(m);
   return hero(m)+`<div class="bar"><button class="chip" id="reset">Atur ulang PIN</button><button class="chip" id="delm">Hapus anggota</button><button class="chip" id="pdf">Laporan PDF</button></div>`
-   +chipsBar()+summaryHtml(pd)+(pd.list.map(t=>txRow(t,true)).join("")||empty);
+   +chipsBar()+summaryHtml(pd)+(pd.list.length?`<p class="note" style="margin:6px 0 2px">Geser transaksi ke kiri untuk Edit atau Hapus</p>`:"")+(pd.list.map(t=>txRow(t,true)).join("")||empty);
 }
 function closeSheet(){modal.innerHTML=""}
 function sheet(html){modal.innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet">${html}</div></div>`;document.getElementById("bg").onclick=e=>{if(e.target.id==="bg")closeSheet()};document.getElementById("cx").onclick=closeSheet}
@@ -508,6 +518,39 @@ function exportCsv(){
   const csv="\ufeffTanggal,Anggota,Jenis,Jumlah,Catatan\n"+rows.map(r=>r.join(",")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=("tabungan"+(period.mode!=="all"?" "+periodLabel():"")).replace(/[^\w-]+/g,"-")+"-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();
 }
+const SW=148;
+function bindSwipe(){
+  app.querySelectorAll(".swipe").forEach(w=>{
+    const inner=w.querySelector(".swipe-in");let sx=0,sy=0,base=0,dx=0,drag=false,horiz=null;
+    const set=(x,anim)=>{inner.style.transition=anim?"transform .2s ease":"none";inner.style.transform="translateX("+x+"px)";w.classList.toggle("open",x<=-SW+1)};
+    w.addEventListener("pointerdown",e=>{if(e.button>0)return;sx=e.clientX;sy=e.clientY;base=w.classList.contains("open")?-SW:0;dx=0;drag=true;horiz=null});
+    w.addEventListener("pointermove",e=>{
+      if(!drag)return;const mx=e.clientX-sx,my=e.clientY-sy;
+      if(horiz===null&&(Math.abs(mx)>8||Math.abs(my)>8)){horiz=Math.abs(mx)>Math.abs(my);if(horiz){try{w.setPointerCapture(e.pointerId)}catch(_){}}}
+      if(!horiz)return;dx=mx;set(Math.max(-SW,Math.min(0,base+dx)),false);
+    });
+    const end=()=>{if(!drag)return;drag=false;if(horiz)set((base?dx<30:dx<-50)?-SW:0,true)};
+    w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
+    w.addEventListener("focusin",e=>{if(e.target.closest(".swipe-act"))set(-SW,true)});
+  });
+}
+addEventListener("pointerdown",e=>{document.querySelectorAll(".swipe.open").forEach(w=>{if(!w.contains(e.target)){w.classList.remove("open");const i=w.querySelector(".swipe-in");i.style.transition="transform .2s ease";i.style.transform="translateX(0px)"}})});
+let tsx=0,tsy=0,tsok=false;
+function swipeTab(dir){
+  const ids=TABS[role].filter(Boolean).map(t=>t[0]),i=ids.indexOf(tab),j=i+dir;
+  if(i<0||j<0||j>=ids.length)return;
+  tab=ids[j];sel=null;scrollTo(0,0);render();
+  const pg=app.querySelector(".pg");if(pg)pg.classList.add(dir>0?"sl":"sr");
+}
+addEventListener("touchstart",e=>{
+  tsok=false;if(!role||e.touches.length!==1||modal.innerHTML.trim())return;
+  const t=e.target;if(t.closest&&t.closest(".swipe,.chips,input,textarea,.tabs,.sheet"))return;
+  tsx=e.touches[0].clientX;tsy=e.touches[0].clientY;tsok=true;
+},{passive:true});
+addEventListener("touchend",e=>{
+  if(!tsok)return;tsok=false;const t=e.changedTouches[0],dx=t.clientX-tsx,dy=t.clientY-tsy;
+  if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6)return;swipeTab(dx<0?1:-1);
+},{passive:true});
 let lastY=0;
 addEventListener("scroll",()=>{
   const y=scrollY,nv=document.querySelector(".tabs"),fb=document.querySelector(".fab");if(!nv)return;

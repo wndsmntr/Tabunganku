@@ -214,7 +214,7 @@ function render(){
 }
 async function doLogin(v,adm){
   role=adm?"admin":"member";secret=v;
-  try{const res=await load(true);if(res.ok){saveSess();render();return null}role=null;secret=null;return res.error==="locked"||res.error==="auth"?MSG.auth:"PIN salah."}
+  try{const res=await load(true);if(res.ok){saveSess();render();return null}role=null;secret=null;return res.error==="locked"?(adm?MSG.auth:"Terlalu banyak percobaan. Coba lagi beberapa menit lagi."):res.error==="auth"?MSG.auth:"PIN salah."}
   catch(e){role=null;secret=null;return "Tidak bisa terhubung. Periksa internet Anda."}
 }
 function loginView(){
@@ -270,7 +270,7 @@ function periodSheet(){
   <label for="pf">Atau rentang tanggal: dari</label><input id="pf" type="date" value="${period.from||""}">
   <label for="pt">sampai</label><input id="pt" type="date" value="${period.to||""}">
   <div class="err" id="er"></div><button class="btn" id="ok">Terapkan</button><button class="btn ghost" id="cx">Batal</button>`);
-  const apply=p=>{period=p;close();render()};
+  const apply=p=>{period=p;closeSheet();render()};
   document.getElementById("p-all").onclick=()=>apply({mode:"all"});
   document.getElementById("p-cur").onclick=()=>apply({mode:"month",month:cm});
   document.getElementById("p-prev").onclick=()=>apply({mode:"month",month:pm});
@@ -290,14 +290,14 @@ function detail(m){
   return hero(m)+`<div class="bar"><button class="chip" id="reset">Atur ulang PIN</button><button class="chip" id="delm">Hapus anggota</button><button class="chip" id="pdf">Laporan PDF</button></div>`
    +chipsBar()+summaryHtml(pd)+(pd.list.map(t=>txRow(t,true)).join("")||empty);
 }
-function close(){modal.innerHTML=""}
-function sheet(html){modal.innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet">${html}</div></div>`;document.getElementById("bg").onclick=e=>{if(e.target.id==="bg")close()};document.getElementById("cx").onclick=close}
+function closeSheet(){modal.innerHTML=""}
+function sheet(html){modal.innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet">${html}</div></div>`;document.getElementById("bg").onclick=e=>{if(e.target.id==="bg")closeSheet()};document.getElementById("cx").onclick=closeSheet}
 async function act(btn,fn,args){
   const er=document.getElementById("er");btn.disabled=true;er.textContent="";
   try{
     const res=await rpc(fn,args);
-    if(!res.ok){if(res.error==="auth"){close();logout();return}er.textContent=MSG[res.error]||"Gagal menyimpan.";btn.disabled=false;return}
-    await load();close();render();
+    if(!res.ok){if(res.error==="auth"){closeSheet();logout();return}er.textContent=MSG[res.error]||"Gagal menyimpan.";btn.disabled=false;return}
+    await load();closeSheet();render();
   }catch(e){er.textContent="Tidak bisa terhubung. Coba lagi.";btn.disabled=false}
 }
 function memberSheet(){
@@ -373,8 +373,8 @@ function pinSelfSheet(){
     ok.disabled=true;er.textContent="";
     try{
       const r=await rpc("member_change_pin",{p_pin:secret,p_new:n});
-      if(r.ok){secret=n;saveSess();close();alert("PIN Anda sudah diganti. Gunakan PIN baru saat masuk berikutnya.")}
-      else if(r.error==="bad"||r.error==="locked"){close();logout()}
+      if(r.ok){secret=n;saveSess();closeSheet();alert("PIN Anda sudah diganti. Gunakan PIN baru saat masuk berikutnya.")}
+      else if(r.error==="bad"||r.error==="locked"){closeSheet();logout()}
       else{er.textContent=r.error==="pin_taken"?"PIN ini tidak bisa dipakai. Pilih PIN lain.":(MSG[r.error]||"Gagal menyimpan.");ok.disabled=false}
     }catch(e){er.textContent="Tidak bisa terhubung. Coba lagi.";ok.disabled=false}
   };
@@ -428,7 +428,7 @@ function pwSheet(){
     ok.disabled=true;er.textContent="";
     try{
       const r=await rpc("admin_change_password",{p_admin:o,p_new:n});
-      if(r.ok){secret=n;saveSess();close();alert("Password admin sudah diganti.")}
+      if(r.ok){secret=n;saveSess();closeSheet();alert("Password admin sudah diganti.")}
       else{er.textContent=r.error==="auth"?"Password saat ini salah, atau terlalu banyak percobaan.":(MSG[r.error]||"Gagal menyimpan.");ok.disabled=false}
     }catch(e){er.textContent="Tidak bisa terhubung. Coba lagi.";ok.disabled=false}
   };
@@ -454,7 +454,7 @@ function pickMemberSheet(type){
   <label class="search">${sv("search")}<input id="pq" placeholder="Cari nama anggota" autocomplete="off" aria-label="Cari nama anggota"></label><div class="list" id="pl"></div><button class="btn ghost" id="cx">Batal</button>`);
   const pl=document.getElementById("pl"),pq=document.getElementById("pq");
   const draw=()=>{const v=pq.value.toLowerCase();pl.innerHTML=members.filter(x=>x.name.toLowerCase().includes(v)).map(x=>`<button class="row" data-p="${x.id}"><div class="av">${initial(x.name)}</div><div class="grow"><div class="nm">${esc(x.name)}</div></div><div class="note">${rp(saldo(x))}</div></button>`).join("")||`<div class="empty">Tidak ada yang cocok.</div>`;
-    pl.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const m=members.find(x=>x.id===b.dataset.p);close();txSheet(m,null,type)})};
+    pl.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{const m=members.find(x=>x.id===b.dataset.p);closeSheet();txSheet(m,null,type)})};
   pq.oninput=draw;draw();
 }
 function txSheet(m,t,preset){

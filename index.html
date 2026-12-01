@@ -265,7 +265,7 @@ function periodSheet(){
   const cm=today().slice(0,7),d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);
   const pm=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
   sheet(`<h2>Pilih periode</h2>
-  <div class="seg"><button id="p-all">Semua</button><button id="p-cur">Bulan ini</button><button id="p-prev">Bulan lalu</button></div>
+  <div class="segb"><button id="p-all">Semua</button><button id="p-cur">Bulan ini</button><button id="p-prev">Bulan lalu</button></div>
   <label for="pm">Atau pilih bulan tertentu</label><input id="pm" type="month" value="${period.mode==="month"?period.month:cm}">
   <label for="pf">Atau rentang tanggal: dari</label><input id="pf" type="date" value="${period.from||""}">
   <label for="pt">sampai</label><input id="pt" type="date" value="${period.to||""}">
